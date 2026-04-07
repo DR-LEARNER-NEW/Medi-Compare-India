@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "I7VZTAJAt_TglOZxiK910"
+uri = "file://artifacts/rx-cost-analyzer/src/assets/images/hero.jpg"
+type = "image"
+title = "clean organized modern pharmacy counter brightly lit"

@@ -3,13 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Rx Cost-Effectiveness API for India
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: medicines
+    description: Medicine search and lookup
+  - name: brands
+    description: Brand comparison and cost analysis
+  - name: analytics
+    description: Summary analytics and trending data
 paths:
   /healthz:
     get:
@@ -24,6 +30,154 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /medicines:
+    get:
+      operationId: listMedicines
+      tags: [medicines]
+      summary: List/search medicines
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search query (drug name, brand name, or composition)
+        - name: category
+          in: query
+          schema:
+            type: string
+          description: Filter by therapeutic category
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of medicines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineListResponse"
+
+  /medicines/{id}:
+    get:
+      operationId: getMedicine
+      tags: [medicines]
+      summary: Get medicine details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Medicine details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MedicineDetail"
+        "404":
+          description: Not found
+
+  /medicines/{id}/brands:
+    get:
+      operationId: getMedicineBrands
+      tags: [brands]
+      summary: Get all brands for a medicine with cost-effectiveness comparison
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Brand comparison with cost-effectiveness scores
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandComparisonResponse"
+        "404":
+          description: Not found
+
+  /brands/compare:
+    post:
+      operationId: compareBrands
+      tags: [brands]
+      summary: Compare multiple brands for cost effectiveness
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompareBrandsBody"
+      responses:
+        "200":
+          description: Comparison result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BrandComparisonResponse"
+
+  /categories:
+    get:
+      operationId: listCategories
+      tags: [medicines]
+      summary: List all therapeutic categories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryListResponse"
+
+  /analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      tags: [analytics]
+      summary: Get overall analytics summary (total medicines, brands, avg savings)
+      responses:
+        "200":
+          description: Analytics summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummary"
+
+  /analytics/trending:
+    get:
+      operationId: getTrendingMedicines
+      tags: [analytics]
+      summary: Get trending/most searched medicines
+      responses:
+        "200":
+          description: Trending medicines list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrendingMedicinesResponse"
+
+  /analytics/top-savings:
+    get:
+      operationId: getTopSavings
+      tags: [analytics]
+      summary: Get medicine categories with the highest potential savings
+      responses:
+        "200":
+          description: Top savings opportunities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TopSavingsResponse"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +188,246 @@ components:
       required:
         - status
 
+    Medicine:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          description: Generic drug name
+        composition:
+          type: string
+          description: Active ingredients with doses (e.g., "Metformin 500mg")
+        category:
+          type: string
+          description: Therapeutic category
+        brandCount:
+          type: integer
+          description: Number of available brands
+        lowestPrice:
+          type: number
+          description: Lowest price per unit across brands (INR)
+        highestPrice:
+          type: number
+          description: Highest price per unit across brands (INR)
+        maxSavingsPercent:
+          type: number
+          description: Maximum potential savings percentage
+      required:
+        - id
+        - name
+        - composition
+        - category
+        - brandCount
+        - lowestPrice
+        - highestPrice
+        - maxSavingsPercent
+
+    MedicineDetail:
+      allOf:
+        - $ref: "#/components/schemas/Medicine"
+        - type: object
+          properties:
+            description:
+              type: string
+            uses:
+              type: array
+              items:
+                type: string
+            sideEffects:
+              type: array
+              items:
+                type: string
+            drugInteractions:
+              type: array
+              items:
+                type: string
+
+    MedicineListResponse:
+      type: object
+      properties:
+        medicines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Medicine"
+        total:
+          type: integer
+      required:
+        - medicines
+        - total
+
+    Brand:
+      type: object
+      properties:
+        id:
+          type: integer
+        medicineId:
+          type: integer
+        brandName:
+          type: string
+        manufacturer:
+          type: string
+        composition:
+          type: string
+          description: Exact composition including all drugs and doses
+        packSize:
+          type: string
+          description: e.g., "10 tablets", "30ml syrup"
+        packPrice:
+          type: number
+          description: MRP per pack (INR)
+        pricePerUnit:
+          type: number
+          description: Price per tablet/ml/dose (INR)
+        isGeneric:
+          type: boolean
+          description: True if generic/Jan Aushadhi
+        costEffectivenessScore:
+          type: number
+          description: Score 0-100 (higher = more cost-effective)
+        costEffectivenessRating:
+          type: string
+          description: "Excellent / Good / Average / Expensive"
+        savingsVsBestBrand:
+          type: number
+          description: Percentage savings vs. most expensive brand
+        availability:
+          type: string
+          description: "Widely Available / Available / Limited"
+        janAushadhi:
+          type: boolean
+          description: Available at Jan Aushadhi store
+      required:
+        - id
+        - medicineId
+        - brandName
+        - manufacturer
+        - composition
+        - packSize
+        - packPrice
+        - pricePerUnit
+        - isGeneric
+        - costEffectivenessScore
+        - costEffectivenessRating
+        - savingsVsBestBrand
+        - availability
+        - janAushadhi
+
+    BrandComparisonResponse:
+      type: object
+      properties:
+        medicineId:
+          type: integer
+        medicineName:
+          type: string
+        composition:
+          type: string
+        brands:
+          type: array
+          items:
+            $ref: "#/components/schemas/Brand"
+        bestValueBrandId:
+          type: integer
+        mostExpensiveBrandId:
+          type: integer
+        averagePrice:
+          type: number
+        potentialSavings:
+          type: number
+          description: Max savings in INR vs switching to best value brand
+      required:
+        - medicineId
+        - medicineName
+        - composition
+        - brands
+        - bestValueBrandId
+        - mostExpensiveBrandId
+        - averagePrice
+        - potentialSavings
+
+    CompareBrandsBody:
+      type: object
+      properties:
+        brandIds:
+          type: array
+          items:
+            type: integer
+          description: List of brand IDs to compare
+      required:
+        - brandIds
+
+    CategoryListResponse:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              count:
+                type: integer
+            required:
+              - name
+              - count
+      required:
+        - categories
+
+    AnalyticsSummary:
+      type: object
+      properties:
+        totalMedicines:
+          type: integer
+        totalBrands:
+          type: integer
+        averageSavingsPercent:
+          type: number
+        genericVsBrandedRatio:
+          type: number
+        topCategory:
+          type: string
+        janAushadhiBrands:
+          type: integer
+      required:
+        - totalMedicines
+        - totalBrands
+        - averageSavingsPercent
+        - genericVsBrandedRatio
+        - topCategory
+        - janAushadhiBrands
+
+    TrendingMedicinesResponse:
+      type: object
+      properties:
+        medicines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Medicine"
+      required:
+        - medicines
+
+    TopSavingsResponse:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              category:
+                type: string
+              avgSavingsPercent:
+                type: number
+              maxSavingsPercent:
+                type: number
+              topMedicine:
+                type: string
+            required:
+              - category
+              - avgSavingsPercent
+              - maxSavingsPercent
+              - topMedicine
+      required:
+        - categories

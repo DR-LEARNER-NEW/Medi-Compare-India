@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Rx Cost Analyzer"
+version = "1.0.0"
+id = "artifacts/rx-cost-analyzer"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22232
+
+[services.development]
+run = "pnpm --filter @workspace/rx-cost-analyzer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/rx-cost-analyzer", "run", "build" ]
+publicDir = "artifacts/rx-cost-analyzer/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22232"
+BASE_PATH = "/"
