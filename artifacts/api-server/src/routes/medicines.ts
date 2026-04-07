@@ -222,10 +222,29 @@ router.get("/analytics/summary", async (_req, res) => {
   const totalGenerics = Number(genericsCount.count);
   const genericVsBrandedRatio = totalBrands > 0 ? Math.round((totalGenerics / totalBrands) * 100) / 100 : 0;
 
+  // Compute real average savings across all medicines
+  const allMeds = await db.select().from(medicinesTable);
+  let totalSavings = 0;
+  let medicinesWithMultipleBrands = 0;
+  for (const med of allMeds) {
+    const brnds = await db.select({ p: brandsTable.pricePerUnit }).from(brandsTable).where(eq(brandsTable.medicineId, med.id));
+    if (brnds.length < 2) continue;
+    const prices = brnds.map(b => b.p);
+    const min = Math.min(...prices);
+    const max = Math.max(...prices);
+    if (max > 0) {
+      totalSavings += Math.round(((max - min) / max) * 100);
+      medicinesWithMultipleBrands++;
+    }
+  }
+  const averageSavingsPercent = medicinesWithMultipleBrands > 0
+    ? Math.round(totalSavings / medicinesWithMultipleBrands)
+    : 0;
+
   res.json({
     totalMedicines: Number(medsCount.count),
     totalBrands,
-    averageSavingsPercent: 42,
+    averageSavingsPercent,
     genericVsBrandedRatio,
     topCategory: topCatRow[0]?.category ?? "N/A",
     janAushadhiBrands: Number(janCount.count),
@@ -233,9 +252,10 @@ router.get("/analytics/summary", async (_req, res) => {
 });
 
 router.get("/analytics/trending", async (_req, res) => {
-  const trending = await db.select().from(medicinesTable).limit(6);
+  // Return all medicines with stats, sorted by savings desc, limit to top 8
+  const allMeds = await db.select().from(medicinesTable);
   const medicinesWithStats = await Promise.all(
-    trending.map(async (med) => {
+    allMeds.map(async (med) => {
       const brands = await db.select().from(brandsTable).where(eq(brandsTable.medicineId, med.id));
       const prices = brands.map((b) => b.pricePerUnit);
       const lowestPrice = prices.length > 0 ? Math.min(...prices) : 0;
@@ -254,7 +274,9 @@ router.get("/analytics/trending", async (_req, res) => {
       };
     })
   );
-  res.json({ medicines: medicinesWithStats });
+  // Sort by savings descending, return top 8
+  const sorted = medicinesWithStats.sort((a, b) => b.maxSavingsPercent - a.maxSavingsPercent).slice(0, 8);
+  res.json({ medicines: sorted });
 });
 
 router.get("/analytics/top-savings", async (_req, res) => {
